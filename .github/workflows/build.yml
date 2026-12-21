@@ -1,0 +1,17 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile
+        run: |
+          swiftc --version
+          mkdir -p build
+          swiftc -O -swift-version 5 -o build/dispctl Sources/Core.swift Sources/cli/main.swift
+          swiftc -O -swift-version 5 -o build/DisplayToggle Sources/Core.swift Sources/app/main.swift

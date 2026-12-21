@@ -3,13 +3,26 @@
 Soft-disconnects an external display on macOS so the Mac behaves as if its cable were unplugged, and reconnects it later. Two front ends share one core:
 
 - **Display Toggle.app** — menu bar icon; the menu has a switch per display.
-- **`dispctl`** — the same actions from the command line.
+- **`dispctl`** — the same actions from the command line, carried inside the app bundle.
 
 Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pressing the monitor's power button leaves the display "connected" in macOS. The core removes it through SkyLight's private `CGSConfigureDisplayEnabled` (the same call BetterDisplay uses).
 
+## Install
+
+1. Download `Display-Toggle.zip` from the [latest release](https://github.com/KILLY000/display-toggle/releases/latest) and unzip it.
+2. Move `Display Toggle.app` to `/Applications`.
+3. Right-click it and choose Open the first time. The release build has an ad-hoc signature, so macOS blocks a plain double-click.
+4. To start it at login, add `/Applications/Display Toggle.app` in System Settings → General → Login Items.
+
+`dispctl` sits inside the app at `/Applications/Display Toggle.app/Contents/MacOS/dispctl`. To call it from a terminal, symlink it into a directory on `PATH`:
+
+```sh
+ln -sf "/Applications/Display Toggle.app/Contents/MacOS/dispctl" ~/.local/bin/dispctl
+```
+
 ## Usage
 
-Menu bar: click the display icon. Each display has a row with a switch, and the main display has a small star; click the row to disconnect or reconnect. The last connected display's switch is greyed out.
+Menu bar: click the display icon (`display.2`). Each display has a row with a switch, and the main display has a small star; click the row to disconnect or reconnect. The last connected display's switch is greyed out.
 
 ```sh
 dispctl list          # displays numbered left to right, connected or not
@@ -36,7 +49,11 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 | `Sources/Core.swift` | display listing, disconnect/reconnect, state file |
 | `Sources/cli/main.swift` | `dispctl` |
 | `Sources/app/main.swift` | menu bar app |
-| `build.sh` | builds both into `build/` and installs them |
+| `scripts/bundle.sh` | builds a universal (arm64 + x86_64) signed app bundle with `dispctl` inside |
+| `Resources/AppIcon.icns` | app icon resource |
+| `design/icon/` | icon generator (`icon.py`), SVG masters and concept previews |
+| `build.sh` | builds with `scripts/bundle.sh`, installs to `/Applications`, links `dispctl` and restarts the app |
+| `.github/workflows/` | CI compilation and release builds |
 
 ## Build and install
 
@@ -44,9 +61,16 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 ./build.sh
 ```
 
-This links `~/.local/bin/dispctl` to `build/dispctl` and copies the app to `~/Applications/Display Toggle.app`. Relaunch the app after rebuilding.
+This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` inside the bundle), replaces `/Applications/Display Toggle.app` in place so a registered login item keeps its path, links `~/.local/bin/dispctl` to the `dispctl` inside the installed app, and restarts the app. The build uses version 1.0; `scripts/bundle.sh <identity|-> [version]` builds a signed app into `build/` at the given version without installing it.
 
-`~/Applications/Display Toggle.app` is a login item (System Settings → General → Login Items), so the menu bar icon appears after login. `build.sh` reinstalls to the same path, so the login item keeps working after rebuilds.
+### Icon
+
+`design/icon/icon.py` draws the icon: the two overlapping monitors of the menu bar symbol `display.2`, on the same dark tile as Window Strip, with the back screen white and the front screen dimmed to mid-gray. It writes the SVG masters in `design/icon/` and, with `--icns`, renders `Resources/AppIcon.icns` (needs `pip install cairosvg`). 16 and 32 px use a small cut with solid screens and a gap around the front one. `design/icon/concepts.png` compares three variants at full, actual and zoomed small sizes. The menu bar glyph is the same system symbol `display.2`, set in `Sources/app/main.swift`.
+
+### CI and releases
+
+- `.github/workflows/build.yml` compiles `Sources/Core.swift` with each of `Sources/cli/main.swift` and `Sources/app/main.swift` on macOS for every push and pull request.
+- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh` (ad-hoc signed) and publishes `Display-Toggle.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
 
 ## Recovery
 

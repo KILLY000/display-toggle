@@ -131,7 +131,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Rebuilt on every open and after every switch, so the menu reflects the current displays.
     private func rebuild() {
         menu.removeAllItems()
-        menu.addItem(.sectionHeader(title: "显示器"))
+        if #available(macOS 14.0, *) {
+            menu.addItem(.sectionHeader(title: "显示器"))
+        } else {
+            let header = NSMenuItem(title: "显示器", action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+        }
         let all = displays()
         let canDisconnect = all.filter(\.isConnected).count > 1
         let busy = pending != nil
