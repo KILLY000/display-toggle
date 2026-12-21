@@ -2,9 +2,9 @@
 //
 // macOS treats a display as connected while its hot-plug signal is high,
 // and many monitors keep that signal high in standby. Disconnecting goes
-// through SkyLight's CGSConfigureDisplayEnabled (the call BetterDisplay and
-// Lunar use), so the Mac behaves as if the cable were unplugged. The change
-// lasts for the login session.
+// through SkyLight's CGSConfigureDisplayEnabled (the call BetterDisplay uses),
+// so the Mac behaves as if the cable were unplugged. The change lasts for the
+// login session.
 //
 // Displays are numbered 1, 2, 3, ... from left to right. A disconnected display
 // keeps its number in the state file, and connected displays fill the remaining
@@ -12,6 +12,7 @@
 
 import CoreGraphics
 import Foundation
+import IOKit.pwr_mgt
 
 struct DisplayError: Error, CustomStringConvertible {
     let description: String
@@ -30,6 +31,17 @@ private typealias ConfigureEnabledFn = @convention(c) (CGDisplayConfigRef?, CGDi
 
 private let stateURL = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".local/state/dispctl/disabled")
+
+// Transactions run one at a time on this queue with a settle gap between them.
+private let transactionQueue = DispatchQueue(label: "io.github.killy000.display-toggle.transactions")
+private var lastTransactionEnd = Date.distantPast
+private let transactionGap: TimeInterval = 0.15
+
+// Readback and retry timing for a display transaction.
+private let readbackTimeout: TimeInterval = 3.0
+private let readbackInterval: TimeInterval = 0.5
+private let retryDelay: TimeInterval = 0.5
+private let maxEnableAttempts = 3
 
 private func configureEnabledFn() throws -> ConfigureEnabledFn {
     let handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
@@ -81,8 +93,65 @@ func displays() -> [Display] {
     return result.sorted { $0.number < $1.number }
 }
 
-private func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) throws {
+private func cgErrorName(_ err: CGError) -> String {
+    switch err.rawValue {
+    case 0: return "kCGErrorSuccess"
+    case 1000: return "kCGErrorFailure"
+    case 1001: return "kCGErrorIllegalArgument"
+    case 1002: return "kCGErrorInvalidConnection"
+    case 1003: return "kCGErrorInvalidContext"
+    case 1004: return "kCGErrorCannotComplete"
+    case 1006: return "kCGErrorNotImplemented"
+    case 1007: return "kCGErrorRangeCheck"
+    case 1008: return "kCGErrorTypeCheck"
+    case 1010: return "kCGErrorInvalidOperation"
+    case 1011: return "kCGErrorNoneAvailable"
+    default: return "unknown"
+    }
+}
+
+/// Display flags included in completion failures for diagnosis. The boolean_t
+/// accessors can return values other than 0/1 for an invalid ID, so compare == 1.
+private func stateSummary(_ id: CGDirectDisplayID) -> String {
+    let online = CGDisplayIsOnline(id) == 1 ? 1 : 0
+    let asleep = CGDisplayIsAsleep(id) == 1 ? 1 : 0
+    let active = CGDisplayIsActive(id) == 1 ? 1 : 0
+    return "online=\(online) asleep=\(asleep) active=\(active)"
+}
+
+private func displayMatches(_ id: CGDirectDisplayID, enabled: Bool) -> Bool {
+    enabled ? CGDisplayIsActive(id) == 1 : CGDisplayIsActive(id) == 0
+}
+
+/// Polls until the display reaches the requested state or the timeout elapses.
+private func waitForDisplayState(_ id: CGDirectDisplayID, enabled: Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(readbackTimeout)
+    while true {
+        if displayMatches(id, enabled: enabled) { return true }
+        if Date() >= deadline { return false }
+        Thread.sleep(forTimeInterval: readbackInterval)
+    }
+}
+
+/// Asks the system to wake displays and waits for this display to leave sleep.
+private func wakeDisplayIfAsleep(_ id: CGDirectDisplayID) {
+    guard CGDisplayIsAsleep(id) == 1 else { return }
+    var assertionID: IOPMAssertionID = 0
+    _ = IOPMAssertionDeclareUserActivity("Display Toggle" as CFString, kIOPMUserActiveLocal, &assertionID)
+    let deadline = Date().addingTimeInterval(readbackTimeout)
+    while CGDisplayIsAsleep(id) == 1 && Date() < deadline {
+        Thread.sleep(forTimeInterval: 0.2)
+    }
+}
+
+/// Runs one Begin -> Configure -> Complete transaction after the settle gap and
+/// returns Complete's CGError. Complete consumes the config on success and failure.
+private func runTransaction(_ id: CGDirectDisplayID, _ enabled: Bool) throws -> CGError {
     let configure = try configureEnabledFn()
+    let sinceLast = Date().timeIntervalSince(lastTransactionEnd)
+    if sinceLast < transactionGap {
+        Thread.sleep(forTimeInterval: transactionGap - sinceLast)
+    }
     var config: CGDisplayConfigRef?
     guard CGBeginDisplayConfiguration(&config) == .success else {
         throw DisplayError(description: "CGBeginDisplayConfiguration failed")
@@ -90,10 +159,38 @@ private func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) throws {
     let err = configure(config, id, enabled)
     guard err == .success else {
         CGCancelDisplayConfiguration(config)
+        lastTransactionEnd = Date()
         throw DisplayError(description: "CGSConfigureDisplayEnabled(\(id), \(enabled)) failed: \(err.rawValue)")
     }
-    guard CGCompleteDisplayConfiguration(config, .forSession) == .success else {
-        throw DisplayError(description: "CGCompleteDisplayConfiguration failed")
+    let rc = CGCompleteDisplayConfiguration(config, .forSession)
+    lastTransactionEnd = Date()
+    return rc
+}
+
+private func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) throws {
+    try transactionQueue.sync {
+        let attempts = enabled ? maxEnableAttempts : 1
+        var lastError: DisplayError?
+        for attempt in 0..<attempts {
+            if attempt > 0 {
+                wakeDisplayIfAsleep(id)
+                if displayMatches(id, enabled: enabled) { return }
+                Thread.sleep(forTimeInterval: retryDelay)
+            }
+            do {
+                let rc = try runTransaction(id, enabled)
+                if rc == .success { return }
+                let context = stateSummary(id)
+                // Complete can report an error after the change was applied, so
+                // poll the real display state before deciding the attempt failed.
+                if waitForDisplayState(id, enabled: enabled) { return }
+                lastError = DisplayError(description: "CGCompleteDisplayConfiguration failed: \(rc.rawValue) (\(cgErrorName(rc))) [\(context)]")
+            } catch let error as DisplayError {
+                guard enabled else { throw error }
+                lastError = error
+            }
+        }
+        throw lastError ?? DisplayError(description: "CGCompleteDisplayConfiguration failed")
     }
 }
 

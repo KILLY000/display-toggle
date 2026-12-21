@@ -5,7 +5,7 @@ Soft-disconnects an external display on macOS so the Mac behaves as if its cable
 - **Display Toggle.app** — menu bar icon; the menu has a switch per display.
 - **`dispctl`** — the same actions from the command line.
 
-Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pressing the monitor's power button leaves the display "connected" in macOS. The core removes it through SkyLight's private `CGSConfigureDisplayEnabled` (the same call BetterDisplay and Lunar use).
+Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pressing the monitor's power button leaves the display "connected" in macOS. The core removes it through SkyLight's private `CGSConfigureDisplayEnabled` (the same call BetterDisplay uses).
 
 ## Usage
 
@@ -21,6 +21,13 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 - The last connected display stays connected.
 - Disconnected displays are recorded in `~/.local/state/dispctl/disabled` as `<id> <number>`; the app and the CLI read the same file.
 - The change lasts for the login session; logout or reboot reconnects everything.
+
+## Transaction behavior
+
+- When `CGCompleteDisplayConfiguration` returns an error, the core polls the display's real state (`CGDisplayIsActive`) every 0.5 seconds for up to 3 seconds, and treats the change as done when the display reaches the requested state.
+- A failed enable polls the state, then retries the full transaction up to two more times, 0.5 seconds apart. Each attempt starts a fresh `CGBeginDisplayConfiguration` → `CGSConfigureDisplayEnabled` → `CGCompleteDisplayConfiguration` sequence. If the display is asleep, the core wakes it with `IOPMAssertionDeclareUserActivity` and waits for sleep to clear before the retry.
+- A completion failure reports the `CGError` value and name together with the display's online, asleep and active flags.
+- The menu bar app runs each toggle on a serial background queue, one operation at a time, and leaves at least 150 ms between transactions. While an operation is in flight, its row shows "正在启用…" or "正在断开…" and the switches are disabled. The alert appears when the operation finally fails.
 
 ## Layout
 

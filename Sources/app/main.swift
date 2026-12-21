@@ -48,9 +48,9 @@ final class DisplayRow: NSView {
     private let toggle: ToggleSwitch
     private let onToggle: (Bool) -> Void
 
-    init(display d: Display, canDisconnect: Bool, onToggle: @escaping (Bool) -> Void) {
+    init(display d: Display, switchEnabled: Bool, status: String?, onToggle: @escaping (Bool) -> Void) {
         self.onToggle = onToggle
-        toggle = ToggleSwitch(isOn: d.isConnected, isEnabled: !d.isConnected || canDisconnect)
+        toggle = ToggleSwitch(isOn: d.isConnected, isEnabled: switchEnabled)
         super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 30))
 
         let icon = NSImageView(image: NSImage(systemSymbolName: "display", accessibilityDescription: nil)!)
@@ -69,6 +69,7 @@ final class DisplayRow: NSView {
             toggle.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             toggle.centerYAnchor.constraint(equalTo: centerYAnchor),
         ]
+        var trail: NSView = name
         if d.isMain {
             let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
             let star = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: "主屏")!
@@ -79,6 +80,17 @@ final class DisplayRow: NSView {
             constraints += [
                 star.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: 5),
                 star.centerYAnchor.constraint(equalTo: name.centerYAnchor),
+            ]
+            trail = star
+        }
+        if let status {
+            let label = NSTextField(labelWithString: status)
+            label.font = .menuFont(ofSize: 0)
+            label.textColor = .secondaryLabelColor
+            views.append(label)
+            constraints += [
+                label.leadingAnchor.constraint(equalTo: trail.trailingAnchor, constant: 6),
+                label.centerYAnchor.constraint(equalTo: centerYAnchor),
             ]
         }
         for v in views {
@@ -101,6 +113,10 @@ final class DisplayRow: NSView {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
+    private let operationQueue = DispatchQueue(label: "io.github.killy000.display-toggle.operations")
+
+    /// Display number and progress label of the operation in flight; nil when idle.
+    private var pending: (number: Int, status: String)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.button?.image = NSImage(systemSymbolName: "display.2", accessibilityDescription: "Display Toggle")
@@ -118,10 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.sectionHeader(title: "显示器"))
         let all = displays()
         let canDisconnect = all.filter(\.isConnected).count > 1
+        let busy = pending != nil
         for d in all {
+            var status: String?
+            if let pending, pending.number == d.number { status = pending.status }
+            let switchEnabled = !busy && (!d.isConnected || canDisconnect)
             let item = NSMenuItem()
-            item.view = DisplayRow(display: d, canDisconnect: canDisconnect) { [weak self] on in
-                self?.perform {
+            item.view = DisplayRow(display: d, switchEnabled: switchEnabled, status: status) { [weak self] on in
+                self?.perform(number: d.number, status: on ? "正在启用…" : "正在断开…") {
                     if on { try reconnect(d.number) } else { try disconnect(d.number) }
                 }
             }
@@ -131,12 +151,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    private func perform(_ body: () throws -> Void) {
-        do { try body() } catch {
+    /// Runs the whole operation on a serial background queue so the menu stays
+    /// responsive, with one operation in flight at a time.
+    private func perform(number: Int, status: String, _ body: @escaping () throws -> Void) {
+        guard pending == nil else { return }
+        pending = (number, status)
+        rebuild()
+        operationQueue.async { [weak self] in
+            var failure: Error?
+            do { try body() } catch { failure = error }
+            DispatchQueue.main.async {
+                self?.finish(failure: failure)
+            }
+        }
+    }
+
+    private func finish(failure: Error?) {
+        pending = nil
+        if let failure {
             menu.cancelTracking()
             let alert = NSAlert()
             alert.messageText = "操作失败"
-            alert.informativeText = "\(error)"
+            alert.informativeText = "\(failure)"
             alert.runModal()
         }
         rebuild()
