@@ -1,11 +1,15 @@
 # display-toggle
 
+English | [中文](README.zh-CN.md)
+
 Soft-disconnects an external display on macOS so the Mac behaves as if its cable were unplugged, and reconnects it later. Two front ends share one core:
 
 - **Display Toggle.app** — menu bar icon; the menu has a switch per display.
 - **`dispctl`** — the same actions from the command line, carried inside the app bundle.
 
 Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pressing the monitor's power button leaves the display "connected" in macOS. The core removes it through SkyLight's private `CGSConfigureDisplayEnabled` (the same call BetterDisplay uses).
+
+![Display Toggle](docs/screenshot.png)
 
 ## Install
 
@@ -62,6 +66,8 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 ```
 
 This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` inside the bundle), replaces `/Applications/Display Toggle.app` in place so a registered login item keeps its path, links `~/.local/bin/dispctl` to the `dispctl` inside the installed app, and restarts the app. The build uses version 1.0; `scripts/bundle.sh <identity|-> [version]` builds a signed app into `build/` at the given version without installing it.
+
+`scripts/screenshot.sh` renders `docs/screenshot.png` from `scripts/demo.swift`: the status item and its menu with made-up displays.
 
 ### Icon
 
