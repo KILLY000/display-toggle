@@ -26,7 +26,7 @@ ln -sf "/Applications/Display Toggle.app/Contents/MacOS/dispctl" ~/.local/bin/di
 
 ## 使用
 
-菜单栏：点显示器图标（`display.2`）。每个显示器一行，带一个开关，主屏旁边有一颗小星星；点这一行就断开或重新连接。最后一个还连着的显示器开关是灰的。
+菜单栏：点显示器图标（`display.2`）。每个显示器一行，带一个开关，主屏旁边有一颗小星星；点这一行就断开或重新连接。最后一个还连着的显示器开关是灰的。菜单跟随系统语言：中文系统显示中文，其他语言显示英文。
 
 ```sh
 dispctl list          # 显示器从左到右编号，连着没连着都列
@@ -55,6 +55,7 @@ dispctl on 2          # 重新连接 2 号显示器；不带编号的 `dispctl o
 | `Sources/app/main.swift` | 菜单栏应用 |
 | `scripts/bundle.sh` | 打出通用（arm64 + x86_64）签名应用包，内含 `dispctl` |
 | `Resources/AppIcon.icns` | 应用图标资源 |
+| `Resources/*.lproj/Localizable.strings` | 菜单栏应用界面文案（英文、简体中文） |
 | `design/icon/` | 图标生成脚本（`icon.py`）、SVG 源文件和方案预览图 |
 | `build.sh` | 用 `scripts/bundle.sh` 编译，装到 `/Applications`，链接 `dispctl` 并重启应用 |
 | `.github/workflows/` | 自动编译和发布工作流 |
@@ -65,9 +66,9 @@ dispctl on 2          # 重新连接 2 号显示器；不带编号的 `dispctl o
 ./build.sh
 ```
 
-它用 `scripts/bundle.sh -` 编译（通用架构、临时签名、包内带 `dispctl`），原地替换 `/Applications/Display Toggle.app`，已登记的登录项路径不变；把 `~/.local/bin/dispctl` 链接到已安装应用里的 `dispctl`，然后重启应用。编译版本号是 1.0；`scripts/bundle.sh <identity|-> [version]` 把指定版本的签名应用打进 `build/`，不安装。
+它用 `scripts/bundle.sh -` 编译（通用架构、临时签名、包内带 `dispctl`），原地替换 `/Applications/Display Toggle.app`，已登记的登录项路径不变；把 `~/.local/bin/dispctl` 链接到已安装应用里的 `dispctl`，然后重启应用。编译版本号是 1.1.0；`scripts/bundle.sh <identity|-> [version]` 把指定版本的签名应用打进 `build/`，不安装。
 
-`scripts/screenshot.sh` 用 `scripts/demo.swift` 生成 `docs/screenshot.png`：用虚构的显示器画出菜单栏图标和展开的菜单。
+`scripts/screenshot.sh` 用 `scripts/demo.swift` 生成 `docs/screenshot.png`（中文）和 `docs/screenshot-en.png`（英文）：用虚构的显示器画出菜单栏图标和展开的菜单。
 
 ### 图标
 

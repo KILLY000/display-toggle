@@ -56,7 +56,7 @@ final class DisplayRow: NSView {
         let icon = NSImageView(image: NSImage(systemSymbolName: "display", accessibilityDescription: nil)!)
         icon.contentTintColor = d.isConnected ? .labelColor : .tertiaryLabelColor
 
-        let name = NSTextField(labelWithString: "屏幕 \(d.number)")
+        let name = NSTextField(labelWithString: String(format: NSLocalizedString("屏幕 %d", comment: "Name of a display row in the menu"), d.number))
         name.font = .menuFont(ofSize: 0)
         name.textColor = d.isConnected ? .labelColor : .tertiaryLabelColor
 
@@ -72,10 +72,11 @@ final class DisplayRow: NSView {
         var trail: NSView = name
         if d.isMain {
             let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
-            let star = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: "主屏")!
+            let mainDisplay = NSLocalizedString("主屏", comment: "Accessibility label and tooltip of the main display star")
+            let star = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: mainDisplay)!
                 .withSymbolConfiguration(config)!)
             star.contentTintColor = .secondaryLabelColor
-            star.toolTip = "主屏"
+            star.toolTip = mainDisplay
             views.append(star)
             constraints += [
                 star.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: 5),
@@ -131,10 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Rebuilt on every open and after every switch, so the menu reflects the current displays.
     private func rebuild() {
         menu.removeAllItems()
+        let headerTitle = NSLocalizedString("显示器", comment: "Header above the display rows in the menu")
         if #available(macOS 14.0, *) {
-            menu.addItem(.sectionHeader(title: "显示器"))
+            menu.addItem(.sectionHeader(title: headerTitle))
         } else {
-            let header = NSMenuItem(title: "显示器", action: nil, keyEquivalent: "")
+            let header = NSMenuItem(title: headerTitle, action: nil, keyEquivalent: "")
             header.isEnabled = false
             menu.addItem(header)
         }
@@ -147,14 +149,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let switchEnabled = !busy && (!d.isConnected || canDisconnect)
             let item = NSMenuItem()
             item.view = DisplayRow(display: d, switchEnabled: switchEnabled, status: status) { [weak self] on in
-                self?.perform(number: d.number, status: on ? "正在启用…" : "正在断开…") {
+                self?.perform(number: d.number, status: on
+                    ? NSLocalizedString("正在启用…", comment: "Status shown while a display is being reconnected")
+                    : NSLocalizedString("正在断开…", comment: "Status shown while a display is being disconnected")) {
                     if on { try reconnect(d.number) } else { try disconnect(d.number) }
                 }
             }
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: NSLocalizedString("退出", comment: "Quit menu item"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     /// Runs the whole operation on a serial background queue so the menu stays
@@ -177,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let failure {
             menu.cancelTracking()
             let alert = NSAlert()
-            alert.messageText = "操作失败"
+            alert.messageText = NSLocalizedString("操作失败", comment: "Title of the alert shown when a toggle fails")
             alert.informativeText = "\(failure)"
             alert.runModal()
         }

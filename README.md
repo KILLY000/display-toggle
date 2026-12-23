@@ -9,7 +9,7 @@ Soft-disconnects an external display on macOS so the Mac behaves as if its cable
 
 Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pressing the monitor's power button leaves the display "connected" in macOS. The core removes it through SkyLight's private `CGSConfigureDisplayEnabled` (the same call BetterDisplay uses).
 
-![Display Toggle](docs/screenshot.png)
+![Display Toggle](docs/screenshot-en.png)
 
 ## Install
 
@@ -26,7 +26,7 @@ ln -sf "/Applications/Display Toggle.app/Contents/MacOS/dispctl" ~/.local/bin/di
 
 ## Usage
 
-Menu bar: click the display icon (`display.2`). Each display has a row with a switch, and the main display has a small star; click the row to disconnect or reconnect. The last connected display's switch is greyed out.
+Menu bar: click the display icon (`display.2`). Each display has a row with a switch, and the main display has a small star; click the row to disconnect or reconnect. The last connected display's switch is greyed out. The menu follows the system language: Simplified Chinese on a Chinese system, English otherwise.
 
 ```sh
 dispctl list          # displays numbered left to right, connected or not
@@ -44,7 +44,7 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 - When `CGCompleteDisplayConfiguration` returns an error, the core polls the display's real state (`CGDisplayIsActive`) every 0.5 seconds for up to 3 seconds, and treats the change as done when the display reaches the requested state.
 - A failed enable polls the state, then retries the full transaction up to two more times, 0.5 seconds apart. Each attempt starts a fresh `CGBeginDisplayConfiguration` → `CGSConfigureDisplayEnabled` → `CGCompleteDisplayConfiguration` sequence. If the display is asleep, the core wakes it with `IOPMAssertionDeclareUserActivity` and waits for sleep to clear before the retry.
 - A completion failure reports the `CGError` value and name together with the display's online, asleep and active flags.
-- The menu bar app runs each toggle on a serial background queue, one operation at a time, and leaves at least 150 ms between transactions. While an operation is in flight, its row shows "正在启用…" or "正在断开…" and the switches are disabled. The alert appears when the operation finally fails.
+- The menu bar app runs each toggle on a serial background queue, one operation at a time, and leaves at least 150 ms between transactions. While an operation is in flight, its row shows "Enabling…" or "Disconnecting…" and the switches are disabled. The alert appears when the operation finally fails.
 
 ## Layout
 
@@ -55,6 +55,7 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 | `Sources/app/main.swift` | menu bar app |
 | `scripts/bundle.sh` | builds a universal (arm64 + x86_64) signed app bundle with `dispctl` inside |
 | `Resources/AppIcon.icns` | app icon resource |
+| `Resources/*.lproj/Localizable.strings` | menu bar app strings (English, Simplified Chinese) |
 | `design/icon/` | icon generator (`icon.py`), SVG masters and concept previews |
 | `build.sh` | builds with `scripts/bundle.sh`, installs to `/Applications`, links `dispctl` and restarts the app |
 | `.github/workflows/` | CI compilation and release builds |
@@ -65,9 +66,9 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 ./build.sh
 ```
 
-This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` inside the bundle), replaces `/Applications/Display Toggle.app` in place so a registered login item keeps its path, links `~/.local/bin/dispctl` to the `dispctl` inside the installed app, and restarts the app. The build uses version 1.0; `scripts/bundle.sh <identity|-> [version]` builds a signed app into `build/` at the given version without installing it.
+This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` inside the bundle), replaces `/Applications/Display Toggle.app` in place so a registered login item keeps its path, links `~/.local/bin/dispctl` to the `dispctl` inside the installed app, and restarts the app. The build uses version 1.1.0; `scripts/bundle.sh <identity|-> [version]` builds a signed app into `build/` at the given version without installing it.
 
-`scripts/screenshot.sh` renders `docs/screenshot.png` from `scripts/demo.swift`: the status item and its menu with made-up displays.
+`scripts/screenshot.sh` renders `docs/screenshot.png` (Chinese) and `docs/screenshot-en.png` (English) from `scripts/demo.swift`: the status item and its menu with made-up displays.
 
 ### Icon
 

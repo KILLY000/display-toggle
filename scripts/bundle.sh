@@ -5,12 +5,13 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 identity="$1"
-version="${2:-1.0}"
+version="${2:-1.1.0}"
 
 app="build/Display Toggle.app"
 rm -rf "$app" build/arch
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/arch
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
+cp -R Resources/en.lproj Resources/zh-Hans.lproj "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
   swiftc -O -swift-version 5 -target "${arch}-apple-macos13.0" -o "build/arch/dispctl-${arch}" Sources/Core.swift Sources/cli/main.swift
   swiftc -O -swift-version 5 -target "${arch}-apple-macos13.0" -o "build/arch/DisplayToggle-${arch}" Sources/Core.swift Sources/app/main.swift
@@ -22,9 +23,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>DisplayToggle</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>io.github.killy000.display-toggle</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+  </array>
   <key>CFBundleName</key><string>Display Toggle</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>

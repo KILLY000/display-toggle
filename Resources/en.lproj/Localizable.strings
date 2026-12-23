@@ -1,0 +1,9 @@
+/* Display Toggle menu bar app: English strings. */
+
+"显示器" = "Displays";
+"屏幕 %d" = "Screen %d";
+"主屏" = "Main display";
+"正在启用…" = "Enabling…";
+"正在断开…" = "Disconnecting…";
+"退出" = "Quit";
+"操作失败" = "Operation failed";

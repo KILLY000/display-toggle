@@ -1,6 +1,6 @@
 // README screenshot: the Display Toggle status item with its menu open, over a plain wallpaper.
 // The menu rows mirror ToggleSwitch and DisplayRow in Sources/app/main.swift; the displays are made up.
-// Built only by scripts/screenshot.sh, which writes the path in DISPLAY_TOGGLE_SHOT.
+// Built only by scripts/screenshot.sh, which sets DISPLAY_TOGGLE_LANG (zh-Hans or en) and DISPLAY_TOGGLE_SHOT.
 import AppKit
 
 enum Demo {
@@ -12,6 +12,20 @@ enum Demo {
     private static let label = NSColor(white: 0, alpha: 0.9)
     private static let secondary = NSColor(white: 0, alpha: 0.52)
     private static let tertiary = NSColor(white: 0, alpha: 0.34)
+
+    // Menu text matches Resources/<language>.lproj/Localizable.strings; the menu bar and clock imitate macOS.
+    private static let language = ProcessInfo.processInfo.environment["DISPLAY_TOGGLE_LANG"] ?? "zh-Hans"
+    private static let english = language == "en"
+    private static let menuBarItems = english
+        ? ["Finder", "File", "Edit", "View", "Go", "Window", "Help"]
+        : ["访达", "文件", "编辑", "显示", "前往", "窗口", "帮助"]
+    private static let clockText = english ? "Tue 16:41" : "周二 16:41"
+    private static let displaysHeader = english ? "Displays" : "显示器"
+    private static let quitTitle = english ? "Quit" : "退出"
+
+    private static func screenName(_ number: Int) -> String {
+        String(format: english ? "Screen %d" : "屏幕 %d", number)
+    }
 
     private struct Row {
         let number: Int
@@ -104,7 +118,7 @@ enum Demo {
             drawImage(tinted(apple, white), centeredAtX: 20, centerY: 12, ctx: ctx)
         }
         var x: CGFloat = 44
-        for (i, item) in ["访达", "文件", "编辑", "显示", "前往", "窗口", "帮助"].enumerated() {
+        for (i, item) in menuBarItems.enumerated() {
             let font = NSFont.systemFont(ofSize: 13, weight: i == 0 ? .bold : .regular)
             x += drawText(item, font: font, color: white, x: x, centerY: 12, ctx: ctx) + 18
         }
@@ -114,7 +128,7 @@ enum Demo {
     private static func drawStatusItems(_ ctx: CGContext) -> CGFloat {
         let white = NSColor.white
         let clockFont = NSFont.systemFont(ofSize: 13)
-        let clock = "周二 16:41"
+        let clock = clockText
         let clockWidth = measure(clock, font: clockFont).width
         drawText(clock, font: clockFont, color: white, x: logical.width - 16, centerY: 12, rightAligned: true, ctx: ctx)
         var cursor = logical.width - 16 - clockWidth - 14
@@ -169,7 +183,7 @@ enum Demo {
         let left = panel.minX + 14
         let right = panel.maxX - 14
         let headerFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        drawText("显示器", font: headerFont, color: secondary, x: left, centerY: topY + headerTop + headerHeight / 2, ctx: ctx)
+        drawText(displaysHeader, font: headerFont, color: secondary, x: left, centerY: topY + headerTop + headerHeight / 2, ctx: ctx)
 
         let menuFont = NSFont.menuFont(ofSize: 0)
         for (i, row) in rows.enumerated() {
@@ -179,7 +193,7 @@ enum Demo {
                 drawImage(tinted(img, ink), centeredAtX: left + 8, centerY: centerY, ctx: ctx)
             }
             let nameX = left + 16 + 8
-            let nameWidth = drawText("屏幕 \(row.number)", font: menuFont, color: ink, x: nameX, centerY: centerY, ctx: ctx)
+            let nameWidth = drawText(screenName(row.number), font: menuFont, color: ink, x: nameX, centerY: centerY, ctx: ctx)
             if row.isMain, let star = symbol("star.fill", pointSize: 8, weight: .semibold) {
                 drawImage(tinted(star, secondary), centeredAtX: nameX + nameWidth + 5 + star.size.width / 2, centerY: centerY, ctx: ctx)
             }
@@ -190,7 +204,7 @@ enum Demo {
         ctx.fill(top(left - 4, separatorY, menuWidth - 20, 0.5))
 
         let quitCenterY = quitTop + quitHeight / 2
-        drawText("退出", font: menuFont, color: label, x: left, centerY: quitCenterY, ctx: ctx)
+        drawText(quitTitle, font: menuFont, color: label, x: left, centerY: quitCenterY, ctx: ctx)
         drawText("⌘Q", font: menuFont, color: secondary, x: right, centerY: quitCenterY, rightAligned: true, ctx: ctx)
     }
 
