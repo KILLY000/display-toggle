@@ -52,11 +52,10 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 |------|------|
 | `Sources/Core.swift` | display listing, disconnect/reconnect, state file |
 | `Sources/cli/main.swift` | `dispctl` |
-| `Sources/app/main.swift` | menu bar app |
+| `Sources/app/main.swift` | menu bar app with the `display.2` glyph |
 | `scripts/bundle.sh` | builds a universal (arm64 + x86_64) signed app bundle with `dispctl` inside |
 | `Resources/AppIcon.icns` | app icon resource |
 | `Resources/*.lproj/Localizable.strings` | menu bar app strings (English, Simplified Chinese) |
-| `design/icon/` | icon generator (`icon.py`), SVG masters and concept previews |
 | `build.sh` | builds with `scripts/bundle.sh`, installs to `/Applications`, links `dispctl` and restarts the app |
 | `.github/workflows/` | CI compilation and release builds |
 
@@ -69,10 +68,6 @@ dispctl on 2          # reconnect display 2; plain `dispctl on` reconnects all
 This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` inside the bundle), replaces `/Applications/Display Toggle.app` in place so a registered login item keeps its path, links `~/.local/bin/dispctl` to the `dispctl` inside the installed app, and restarts the app. The build uses version 1.1.0; `scripts/bundle.sh <identity|-> [version]` builds a signed app into `build/` at the given version without installing it.
 
 `scripts/screenshot.sh` renders `docs/screenshot.png` (Chinese) and `docs/screenshot-en.png` (English) from `scripts/demo.swift`: the status item and its menu with made-up displays.
-
-### Icon
-
-`design/icon/icon.py` draws the icon: the two overlapping monitors of the menu bar symbol `display.2`, on the same dark tile as Window Strip, with the back screen white and the front screen dimmed to mid-gray. It writes the SVG masters in `design/icon/` and, with `--icns`, renders `Resources/AppIcon.icns` (needs `pip install cairosvg`). 16 and 32 px use a small cut with solid screens and a gap around the front one. `design/icon/concepts.png` compares three variants at full, actual and zoomed small sizes. The menu bar glyph is the same system symbol `display.2`, set in `Sources/app/main.swift`.
 
 ### CI and releases
 

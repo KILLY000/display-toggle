@@ -52,11 +52,10 @@ dispctl on 2          # 重新连接 2 号显示器；不带编号的 `dispctl o
 |------|------|
 | `Sources/Core.swift` | 列出显示器、断开/重新连接、状态文件 |
 | `Sources/cli/main.swift` | `dispctl` |
-| `Sources/app/main.swift` | 菜单栏应用 |
+| `Sources/app/main.swift` | 菜单栏应用（`display.2` 图标） |
 | `scripts/bundle.sh` | 打出通用（arm64 + x86_64）签名应用包，内含 `dispctl` |
 | `Resources/AppIcon.icns` | 应用图标资源 |
 | `Resources/*.lproj/Localizable.strings` | 菜单栏应用界面文案（英文、简体中文） |
-| `design/icon/` | 图标生成脚本（`icon.py`）、SVG 源文件和方案预览图 |
 | `build.sh` | 用 `scripts/bundle.sh` 编译，装到 `/Applications`，链接 `dispctl` 并重启应用 |
 | `.github/workflows/` | 自动编译和发布工作流 |
 
@@ -69,10 +68,6 @@ dispctl on 2          # 重新连接 2 号显示器；不带编号的 `dispctl o
 它用 `scripts/bundle.sh -` 编译（通用架构、临时签名、包内带 `dispctl`），原地替换 `/Applications/Display Toggle.app`，已登记的登录项路径不变；把 `~/.local/bin/dispctl` 链接到已安装应用里的 `dispctl`，然后重启应用。编译版本号是 1.1.0；`scripts/bundle.sh <identity|-> [version]` 把指定版本的签名应用打进 `build/`，不安装。
 
 `scripts/screenshot.sh` 用 `scripts/demo.swift` 生成 `docs/screenshot.png`（中文）和 `docs/screenshot-en.png`（英文）：用虚构的显示器画出菜单栏图标和展开的菜单。
-
-### 图标
-
-`design/icon/icon.py` 画图标：菜单栏符号 `display.2` 的两个叠在一起的显示器，底板和 Window Strip 一样是深色，后面的屏幕白色，前面的屏幕压暗到中灰。它把 SVG 源文件写进 `design/icon/`，加 `--icns` 时再生成 `Resources/AppIcon.icns`（需要 `pip install cairosvg`）。16 和 32 像素用简化版：屏幕实心，前面的屏幕周围留一圈空隙。`design/icon/concepts.png` 对比了三种方案在完整、实际和放大后的尺寸下的样子。菜单栏图标是同一个系统符号 `display.2`，在 `Sources/app/main.swift` 里设置。
 
 ### 自动编译和发布
 
