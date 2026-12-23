@@ -15,7 +15,7 @@
 
 1. 从[最新版本](https://github.com/KILLY000/display-toggle/releases/latest)下载 `Display-Toggle.zip` 并解压。
 2. 把 `Display Toggle.app` 放进 `/Applications`。
-3. 第一次打开时右键点它，选「打开」。发布包是临时签名，直接双击会被 macOS 拦下。
+3. 第一次打开会被 macOS 拦下：先双击一次，再到「系统设置 → 隐私与安全性」里点「仍要打开」（macOS 14 上右键点它选「打开」）。发布包是自签名、未公证的。
 4. 想开机自动启动，在「系统设置 → 通用 → 登录项」里添加 `/Applications/Display Toggle.app`。
 
 `dispctl` 在应用包里：`/Applications/Display Toggle.app/Contents/MacOS/dispctl`。想在终端里直接调用，把它软链接到 `PATH` 上的某个目录：
@@ -77,7 +77,7 @@ dispctl on 2          # 重新连接 2 号显示器；不带编号的 `dispctl o
 ### 自动编译和发布
 
 - `.github/workflows/build.yml`：每次推送和每个 PR，都在 macOS 上分别用 `Sources/cli/main.swift` 和 `Sources/app/main.swift` 编译 `Sources/Core.swift`。
-- `.github/workflows/release.yml`：推送 `vX.Y.Z` 形式的 tag 时，用 `scripts/bundle.sh` 打出通用版应用（临时签名），以 `Display-Toggle.zip` 发布为 `vX.Y.Z` 版本。手动运行时只打包成运行产物，不发布。
+- `.github/workflows/release.yml`：推送 `vX.Y.Z` 形式的 tag 时，用 `scripts/bundle.sh` 打出通用版应用，用 Secrets 里固定自签名证书（`MACOS_CERT_P12_BASE64`、`MACOS_CERT_P12_PASSWORD`）签名，以 `Display-Toggle.zip` 发布为 `vX.Y.Z` 版本。手动运行时只打包成运行产物，不发布。
 
 ## 恢复
 

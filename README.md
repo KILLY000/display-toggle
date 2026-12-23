@@ -15,7 +15,7 @@ Monitors like the HKC T2752Q keep their hot-plug signal high in standby, so pres
 
 1. Download `Display-Toggle.zip` from the [latest release](https://github.com/KILLY000/display-toggle/releases/latest) and unzip it.
 2. Move `Display Toggle.app` to `/Applications`.
-3. Right-click it and choose Open the first time. The release build has an ad-hoc signature, so macOS blocks a plain double-click.
+3. macOS blocks the first launch: try to open it once, then click Open Anyway in System Settings → Privacy & Security (on macOS 14, right-click it and choose Open). The release build is self-signed and not notarized.
 4. To start it at login, add `/Applications/Display Toggle.app` in System Settings → General → Login Items.
 
 `dispctl` sits inside the app at `/Applications/Display Toggle.app/Contents/MacOS/dispctl`. To call it from a terminal, symlink it into a directory on `PATH`:
@@ -77,7 +77,7 @@ This builds with `scripts/bundle.sh -` (universal, ad-hoc signed, `dispctl` insi
 ### CI and releases
 
 - `.github/workflows/build.yml` compiles `Sources/Core.swift` with each of `Sources/cli/main.swift` and `Sources/app/main.swift` on macOS for every push and pull request.
-- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh` (ad-hoc signed) and publishes `Display-Toggle.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
+- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh`, signed with the fixed self-signed certificate from the `MACOS_CERT_P12_BASE64` and `MACOS_CERT_P12_PASSWORD` secrets, and publishes `Display-Toggle.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
 
 ## Recovery
 
